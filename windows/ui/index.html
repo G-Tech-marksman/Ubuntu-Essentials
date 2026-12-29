@@ -1,0 +1,106 @@
+<!doctype html><html><head><meta charset=utf-8>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<style>@CSS@
+*{box-sizing:border-box}body{margin:0;background:#f6f5f4;color:#29212e;font:14px 'Segoe UI',sans-serif;min-width:825px;display:flex;flex-direction:column;height:100vh;min-height:570px}
+header,.row,footer{display:flex;align-items:center;gap:12px}header{background:#301632;color:white;padding:15px 24px}strong{font-size:19px}i{font:bold 20px monospace;background:#ef5625;border-radius:9px;padding:6px 8px}a{color:#ffd2bf}small{color:#756977}header small{color:#dccbdd}
+button,input{font:inherit;padding:9px 12px;border-radius:7px;border:1px solid #dcd5db;background:white;color:inherit;min-width:0}button{cursor:pointer;font-weight:600;white-space:nowrap}button:hover{border-color:#e65a2a}button:disabled{opacity:.52;cursor:default}.primary{background:#c53f12;color:white;border-color:transparent}header button{background:#49294a;border-color:#745674}label{display:block;flex:1;min-width:0;font-size:13px;font-weight:600}input:not([type=checkbox]){display:block;width:100%;margin-top:5px;font-size:14px;font-weight:400}
+#connection{padding:15px 24px;background:white;border-bottom:1px solid #ddd;align-items:end;gap:9px}
+main{display:grid;grid-template-columns:270px 1fr;gap:16px;padding:16px 22px;flex:1;min-height:0}
+aside,article{min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid #ddd6dc;background:white;border-radius:12px;padding:14px}
+nav{overflow:auto;flex:1;margin-top:8px}nav button{display:block;text-align:left;border:0;width:100%;font-weight:400;white-space:normal}nav button:hover,button.selected{background:#ffede5;color:#a2330b}
+nav small{display:block;margin:14px 10px 6px;font-weight:bold}h3{margin:0 0 4px}p{line-height:1.45;margin:8px 0 12px}
+#screen,pre{background:#201623;color:white;flex:1;min-height:0;min-width:0;border-radius:8px;padding:12px;margin:10px 0;overflow:hidden}pre{overflow:auto;font:13px/1.5 Consolas,monospace}
+footer{justify-content:space-between;font-size:13px;overflow-wrap:anywhere}
+dialog{border:none;border-radius:14px;padding:25px;width:550px}dialog::backdrop{background:#180f1e99}dialog label{margin:14px 0}progress{width:100%;accent-color:#da481a;height:16px}
+.grow{flex:1}#notice{font-size:13px;color:#8c3410}#forget{padding:5px;font-size:12px}
+</style></head><body>
+<header><i>&gt;_</i><strong>Ubuntu Essentials</strong><small id=ver></small><span class=grow></span><a href="https://github.com/mhdhaidarah" target="_blank" rel="noopener noreferrer">Mohammed Haidar</a><button id=updates>↓ &nbsp; Updates</button></header>
+<div class=row id=connection>
+<label>Ubuntu server<input id=host placeholder="IP or hostname"></label><label style="flex:.68">Username<input id=login value=ubuntu></label><label style="flex:0 0 64px">Port<input id=port value=22></label>
+<label>SSH password<input id=pw type=password placeholder="Password or key" autocomplete=off></label>
+<div><label><input type=checkbox id=remember checked> Save password</label><button id=forget>Forget password</button></div>
+<button id=test>Test SSH</button><button id=connect class=primary>Open terminal</button></div>
+<main><aside><b>Tools &nbsp; · &nbsp; <span id=count>42</span></b><input id=search placeholder="Search tools or categories"><nav></nav></aside>
+<article><div class=row><div class=grow><h3 id=title></h3><small id=file></small></div><button id=toggle>View source</button><button class=primary id=run>Run tool</button></div><p id=desc></p>
+<div class=row><b>SSH terminal</b><span id=notice class=grow></span><button id=clear>Clear</button></div>
+<div id=screen></div><pre hidden id=source></pre><footer><span id=status>Disconnected</span><small>Ctrl + Shift + V to paste</small></footer></article></main>
+<dialog id=panel><div class=row><strong class=grow>Dashboard updates</strong><button id=close>Close</button></div>
+<p>Only use repositories you trust. Updating replaces and restarts this EXE.</p>
+<label>GitHub repository address<input id=repo></label><label>Branch<input id=branch></label>
+<label>GitHub token (optional)<input type=password autocomplete=off id=token placeholder="Leave blank for public repositories"></label>
+<div class=row><label><input type=checkbox id=saveToken> Save token on this PC</label><button id=remove>Forget token</button></div>
+<p id=result></p><progress id=bar value=0 max=100></progress><p id=percent></p>
+<div class=row><button id=save>Save settings</button><button id=check>Check for updates</button><button id=install class=primary disabled>Update</button></div></dialog>
+<script>@JS@
+</script>
+<script>
+const $=id=>document.getElementById(id), rpc=(op,r={})=>window.nativeCall('@TOKEN@',op,r)
+const term=new Terminal({fontFamily:"Consolas, monospace",fontSize:14,cursorBlink:true,theme:{background:'#201623',foreground:'#f6eff7'}})
+term.open($('screen'))
+let items=[],idx=0,busy=false,online=false,available='',updating=false
+function fit(){
+ const d=term.element.querySelector('.xterm-screen');if(!d.offsetWidth)return
+ const cols=Math.max(10,Math.floor(($('screen').clientWidth-43)*term.cols/d.offsetWidth)),rows=Math.max(3,Math.floor(($('screen').clientHeight-25)*term.rows/d.offsetHeight))
+ term.resize(cols,rows);if(online)rpc('resize',{cols,rows})
+}
+new ResizeObserver(fit).observe($('screen'))
+term.writeln('\x1b[38;5;209mUbuntu Essentials\x1b[0m\r\nEnter your server details and open a terminal or run a tool.')
+term.onData(data=>{if(online)rpc('input',{data})})
+term.attachCustomKeyEventHandler(e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyV'){if(e.type==='keydown')navigator.clipboard.readText().then(v=>term.paste(v)).catch(()=>{});return false}return true})
+const login=()=>({host:$('host').value.trim(),user:$('login').value.trim(),port:$('port').value.trim()})
+function state(on){
+ busy=on;online=false
+ document.querySelectorAll('#connection input,#test,#run,#forget').forEach(e=>e.disabled=on)
+ $('connect').textContent=on?'Disconnect':'Open terminal'
+}
+function terminal(){ $('source').hidden=true;$('screen').hidden=false;$('toggle').textContent='View source';fit();term.focus() }
+function draw(){
+ const nav=document.querySelector('nav');nav.replaceChildren();let group='',count=0
+ items.forEach(([g,f,n,d],i)=>{
+ if(![g,f,n,d].join(' ').toLowerCase().includes($('search').value.toLowerCase()))return
+ count++;if(g!==group){group=g;let h=document.createElement('small');h.textContent=g;nav.append(h)}
+ let b=document.createElement('button');b.textContent=n;b.classList.toggle('selected',i===idx);b.onclick=()=>select(i);nav.append(b)
+ });$('count').textContent=count
+}
+function select(i){idx=i;const [g,f,n,d]=items[i];$('title').textContent=n;$('file').textContent=f;$('desc').textContent=d;draw();if(!$('source').hidden)showSource()}
+async function showSource(){const i=idx;let s=await rpc('source',{index:i});if(i===idx){$('source').textContent=s;$('source').scrollTop=0}}
+$('toggle').onclick=()=>{if(!$('source').hidden)return terminal();$('screen').hidden=true;$('source').hidden=false;$('toggle').textContent='Terminal';showSource()}
+$('search').oninput=draw
+$('clear').onclick=()=>{terminal();term.clear()}
+async function saved(){let yes=await rpc('saved',login()).catch(()=>false);$('pw').placeholder=yes?'Saved · leave blank':'Password or key'}
+for(const k of ['host','login','port'])$(k).oninput=()=>{$('pw').value='';saved()}
+$('forget').onclick=async()=>{if(confirm('Remove the saved password for this account?')){$('pw').value='';$('notice').textContent=await rpc('forget',login())?'Password removed':'No saved password';saved()}}
+async function start(index){
+ const r=login()
+ if(index>=0&&!confirm('Run '+items[index][1]+' on '+r.user+'@'+r.host+':'+r.port+'? This may change the server, delete data or interrupt SSH. Review the script and confirm recovery access first.'))return
+ terminal();term.reset();state(true);$('notice').textContent='';$('status').textContent='Connecting…'
+ try{await rpc('start',{...r,index,password:$('pw').value,save:$('remember').checked,rows:term.rows,cols:term.cols});$('pw').value=''}catch(e){state(false);$('status').textContent=String(e)}
+}
+$('test').onclick=()=>start(-1);$('run').onclick=()=>start(idx);$('connect').onclick=()=>busy?rpc('stop'):start(-2)
+const settings=()=>({settings:{repo:$('repo').value.trim(),branch:$('branch').value.trim(),token:$('token').value.trim(),save:$('saveToken').checked}})
+function reset(){available='';$('install').disabled=true;$('bar').value=0;$('percent').textContent='';$('result').textContent=''}
+function block(b){updating=b;document.querySelectorAll('dialog input,dialog button').forEach(e=>e.disabled=b);$('install').disabled=b||!available}
+async function tokenStatus(){$('token').placeholder=await rpc('hasToken',settings()).catch(()=>false)?'Saved · leave blank to reuse':'Optional read-only token'}
+for(const k of ['repo','branch','token'])$(k).oninput=()=>{reset();if(k==='repo'){$('token').value='';tokenStatus()}}
+$('updates').onclick=()=>{$('panel').showModal();tokenStatus()}
+$('close').onclick=()=>{$('token').value='';$('panel').close()}
+$('panel').oncancel=e=>{if(updating)e.preventDefault();else $('token').value=''}
+$('save').onclick=async()=>{await rpc('saveSettings',settings());if($('saveToken').checked)$('token').value='';$('result').textContent='Settings saved';tokenStatus()}
+$('remove').onclick=async()=>{await rpc('removeToken',settings());$('token').value='';$('result').textContent='Saved token removed';tokenStatus()}
+$('check').onclick=async()=>{reset();block(true);$('result').textContent='Checking GitHub…';await rpc('checkUpdate',settings())}
+$('install').onclick=async()=>{if(confirm('Replace this app with v'+available+' from '+$('repo').value+' on '+$('branch').value+' and restart?')){block(true);$('result').textContent='Downloading…';await rpc('install',settings())}}
+window.receive@TOKEN@=(kind,v)=>{
+ switch(kind){
+ case 'data':term.write(Uint8Array.from(atob(v),c=>c.charCodeAt(0)));break
+ case 'notice':$('notice').textContent=v;break
+ case 'ready':online=true;$('status').textContent='Connected · '+v;fit();term.focus();break
+ case 'end':state(false);$('status').textContent=v;saved();break
+ case 'progress':$('bar').value=+v;$('percent').textContent=v+'%'+(v==='100'?' · Verified, restarting…':'');break
+ case 'available':available=v;v='Version '+v+' available'; // fall through
+ default:$('result').textContent=v;block(false)
+ }}
+window.onunhandledrejection=e=>{if($('panel').open){block(false);$('result').textContent=String(e.reason)}else $('notice').textContent=String(e.reason)}
+rpc('lastServer').then(v=>{if(v?.length===3&&!$('host').value){[$('host').value,$('login').value,$('port').value]=v;saved()}})
+rpc('catalog').then(a=>{items=a;select(a.findIndex(x=>x[1]==='disk-show.sh'));fit()})
+rpc('preferences').then(([p,v])=>{$('repo').value=p.Repo;$('branch').value=p.Branch;$('ver').textContent='v'+v})
+</script></body></html>
