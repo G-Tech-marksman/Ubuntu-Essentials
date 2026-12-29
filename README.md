@@ -14,6 +14,12 @@
 
 ---
 
+## Windows SSH dashboard
+
+[Download the Windows x64 EXE](windows/UbuntuEssentials.exe) · [Setup and updates](windows/README.md) · [Mohammed Haidar](https://github.com/mhdhaidarah)
+
+Browse the scripts, connect to Ubuntu in an embedded terminal and optionally remember passwords in Windows Credential Manager. This unsigned preview requires WebView2 and still needs Windows testing.
+
 ## ⚡ Start here — one command for everything
 
 ```bash
